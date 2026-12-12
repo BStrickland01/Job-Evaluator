@@ -1,0 +1,48 @@
+{
+  "timeZone": "America/New_York",
+  "dependencies": {},
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/gmail.addons.execute",
+    "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+    "https://www.googleapis.com/auth/gmail.addons.current.action.compose",
+    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/documents",
+    "https://www.googleapis.com/auth/script.external_request"
+  ],  
+  "urlFetchWhitelist": [
+    "https://generativelanguage.googleapis.com/",
+    "https://api.openai.com/",
+    "https://api.anthropic.com/",
+    "https://openrouter.ai/api/",
+    "https://api.groq.com/openai/"
+  ],
+  "addOns": {
+    "common": {
+      "name": "Job Opportunity Triage",
+      "logoUrl": "https://raw.githubusercontent.com/BStrickland01/Job-Evaluator/main/assets/icon.png",
+      "homepageTrigger": {
+        "runFunction": "onCommonHomepage"
+      }
+    },
+    "gmail": {
+      "contextualTriggers": [
+        {
+          "unconditional": {},
+          "onTriggerFunction": "onGmailMessageOpen"
+        }
+      ]
+    },
+    "docs": {
+      "homepageTrigger": {
+        "runFunction": "onDocsHomepage"
+      }
+    },
+    "sheets": {
+      "homepageTrigger": {
+        "runFunction": "onSheetsHomepage"
+      }
+    }
+  }
+}
