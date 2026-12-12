@@ -14,6 +14,12 @@ A Google Workspace Add-on for Gmail, Docs, and Sheets that audits inbound recrui
 
 ![Job Opportunity Triage in Gmail](assets/screenshot-triage.jpg)
 
+### Detailed Evaluation Example
+
+When an email includes full requirements, clearance notes, or hybrid/location contingencies, the add-on flags missing skills, calculates the match percentage, and highlights the recommended draft action (e.g., **Draft: Ask Info**):
+
+![Detailed Job Description and Evaluation](assets/screenshot-detailed-triage.jpg)
+
 ## Installation
 
 1. **Clone this repository:**
