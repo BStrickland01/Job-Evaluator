@@ -21,7 +21,7 @@
   "addOns": {
     "common": {
       "name": "Job Opportunity Triage",
-      "logoUrl": "https://raw.githubusercontent.com/BStrickland01/Job-Evaluator/main/assets/icon.png",
+      "logoUrl": "https://raw.githubusercontent.com/BStrickland01/Job-Evaluator/main/assets/icon.png?v=2",
       "homepageTrigger": {
         "runFunction": "onCommonHomepage"
       }
