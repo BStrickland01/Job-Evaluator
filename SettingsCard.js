@@ -22,8 +22,14 @@ function buildSettingsCard_(host) {
     .addWidget(CardService.newTextInput().setFieldName('apiKey').setTitle('API Key (' + maskedKey + ')').setHint('Leave blank to keep existing key'))
     .addWidget(CardService.newTextInput().setFieldName('baseUrl').setTitle('Custom Base URL (Optional)').setValue(cfg.baseUrl))
     .addWidget(CardService.newTextInput().setFieldName('resumeFolderId').setTitle('Resumes Folder ID').setValue(cfg.resumeFolderId))
-    .addWidget(CardService.newTextInput().setFieldName('summarySheetId').setTitle('Job Summary Spreadsheet ID').setValue(cfg.summarySheetId))
-    .addWidget(CardService.newTextInput().setFieldName('candidateProfile').setTitle('Candidate Profile').setMultiline(true).setValue(cfg.candidateProfile))
+    .addWidget(
+      CardService.newTextInput()
+        .setFieldName('candidateProfile')
+        .setTitle('Candidate Profile')
+        .setHint('Location, compensation floor, work arrangement, and core skills')
+        .setMultiline(true)
+        .setValue(cfg.candidateProfile)
+    )
     .addWidget(
       CardService.newButtonSet()
         .addButton(CardService.newTextButton()
@@ -60,7 +66,6 @@ function handleSaveSettings(e) {
     apiKey: f.apiKey,
     baseUrl: f.baseUrl,
     resumeFolderId: f.resumeFolderId,
-    summarySheetId: f.summarySheetId,
     candidateProfile: f.candidateProfile
   });
   return CardService.newActionResponseBuilder()
