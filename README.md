@@ -48,3 +48,7 @@ When an email includes full requirements, clearance notes, or hybrid/location co
    - Click **Save Settings**, then click **Test LLM** to verify your connection.
 
 ![Installation and Add-on Settings](assets/screenshot-settings.jpg)
+
+## License
+
+Licensed under the [MIT License](LICENSE).
