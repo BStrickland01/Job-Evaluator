@@ -55,6 +55,11 @@ function buildSettingsCard_(host) {
     );
   }
 
+  card.addSection(
+    CardService.newCardSection()
+      .addWidget(CardService.newTextParagraph().setText('Strictly Consulting LLC'))
+  );
+
   return card.build();
 }
 
