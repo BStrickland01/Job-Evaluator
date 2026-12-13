@@ -15,6 +15,7 @@ function evaluateEmailWithLlm(emailData, resumeText, candidateProfile) {
     'Extract all distinct job opportunities from the email. Return {"opportunities": []} for newsletters, promotions, or non-job emails.',
     'Split multi-role recruiter digests into separate opportunity objects.',
     'Audit each role honestly against the candidate resume and profile (flagging pay under-leveling, non-local onsite roles, or missing required skills/clearances).',
+    'Format jobSkillsMissing as a concise comma-separated list of individual skill names (or "None identified").',
     'Keep descriptions concise (under 25 words per field) and return ONLY valid JSON.'
   ].join(' ');
 

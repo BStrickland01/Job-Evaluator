@@ -79,11 +79,34 @@ function onGmailMessageOpen(e) {
           .setWrapText(true))
         .addWidget(CardService.newDecoratedText()
           .setTopLabel('Compensation')
-          .setText(opp.jobPay))
-        .addWidget(CardService.newDecoratedText()
+          .setText(opp.jobPay));
+
+      const missingSkills = parseMissingSkills_(opp.jobSkillsMissing);
+      if (!missingSkills.length) {
+        section.addWidget(CardService.newDecoratedText()
           .setTopLabel('Job Skills I\'m Missing')
-          .setText(opp.jobSkillsMissing)
+          .setText('None identified')
           .setWrapText(true));
+      } else {
+        missingSkills.forEach(function (skill, skillIdx) {
+          const skillWidget = CardService.newDecoratedText()
+            .setText('• ' + escapeHtml_(skill))
+            .setWrapText(true)
+            .setButton(
+              CardService.newTextButton()
+                .setText('YouTube')
+                .setOpenLink(
+                  CardService.newOpenLink()
+                    .setUrl(buildYoutubeTutorialUrl_(skill))
+                    .setOpenAs(CardService.OpenAs.FULL_SIZE)
+                )
+            );
+          if (skillIdx === 0) {
+            skillWidget.setTopLabel('Job Skills I\'m Missing');
+          }
+          section.addWidget(skillWidget);
+        });
+      }
 
       const recommendedReply = /^yes\b/i.test(opp.shouldIApply)
         ? 'interested'
@@ -216,4 +239,33 @@ function escapeHtml_(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+function parseMissingSkills_(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed || /^(none|none identified|n\/a|not listed|unknown)$/i.test(trimmed)) {
+    return [];
+  }
+  const seen = {};
+  const skills = [];
+  trimmed.split(/[,;\n•]+/).forEach(function (part) {
+    const cleaned = part
+      .trim()
+      .replace(/^[-*]\s+/, '')
+      .replace(/^and\s+/i, '')
+      .trim();
+    if (!cleaned || /^(none|none identified|n\/a|not listed|unknown)$/i.test(cleaned)) {
+      return;
+    }
+    const key = cleaned.toLowerCase();
+    if (!seen[key]) {
+      seen[key] = true;
+      skills.push(cleaned);
+    }
+  });
+  return skills;
+}
+
+function buildYoutubeTutorialUrl_(skill) {
+  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(skill + ' tutorial');
 }
