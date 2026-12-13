@@ -5,7 +5,7 @@ A Google Workspace Add-on for Gmail, Docs, and Sheets that audits inbound recrui
 ## Features
 
 - **BYO-LLM Routing:** Supports Google Gemini, OpenAI, Anthropic Claude, and OpenRouter / custom OpenAI-compatible endpoints.
-- **Honest Role Auditing:** Splits multi-role recruiter digests, calculates a match percentage, flags missing skills or pay/location mismatches, and recommends whether to apply.
+- **Honest Role Auditing:** Splits multi-role recruiter digests, calculates a match percentage, flags missing skills (with clickable **YouTube** tutorial links next to each missing skill) or pay/location mismatches, and recommends whether to apply.
 - **One-Click Reply Drafts:** Generates tailored Gmail reply drafts for three scenarios:
   - **Draft: Connect** — Interested and sharing interview availability
   - **Draft: Ask Info** — Requesting full JD, compensation range, and location/remote details
@@ -16,7 +16,7 @@ A Google Workspace Add-on for Gmail, Docs, and Sheets that audits inbound recrui
 
 ### Detailed Evaluation Example
 
-When an email includes full requirements, clearance notes, or hybrid/location contingencies, the add-on flags missing skills, calculates the match percentage, and highlights the recommended draft action (e.g., **Draft: Ask Info**):
+When an email includes full requirements, clearance notes, or hybrid/location contingencies, the add-on flags missing skills with clickable **YouTube** tutorial links, calculates the match percentage, and highlights the recommended draft action (e.g., **Draft: Ask Info**):
 
 ![Detailed Job Description and Evaluation](assets/screenshot-detailed-triage.jpg)
 
