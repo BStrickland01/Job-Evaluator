@@ -1,6 +1,5 @@
 function onCommonHomepage() { return buildSettingsCard_('common'); }
 function onDocsHomepage() { return buildSettingsCard_('docs'); }
-function onSheetsHomepage() { return buildSettingsCard_('sheets'); }
 
 function buildSettingsCard_(host) {
   const cfg = getConfig();
@@ -21,7 +20,14 @@ function buildSettingsCard_(host) {
     .addWidget(CardService.newTextInput().setFieldName('model').setTitle('Model Name').setValue(cfg.model))
     .addWidget(CardService.newTextInput().setFieldName('apiKey').setTitle('API Key (' + maskedKey + ')').setHint('Leave blank to keep existing key'))
     .addWidget(CardService.newTextInput().setFieldName('baseUrl').setTitle('Custom Base URL (Optional)').setValue(cfg.baseUrl))
-    .addWidget(CardService.newTextInput().setFieldName('resumeFolderId').setTitle('Resumes Folder ID').setValue(cfg.resumeFolderId))
+    .addWidget(
+      CardService.newTextInput()
+        .setFieldName('activeResumeText')
+        .setTitle('Active Resume (' + (cfg.activeResumeTitle || 'Not set') + ')')
+        .setHint('Paste resume text here, or bind a Google Doc from the Docs sidebar')
+        .setMultiline(true)
+        .setValue(cfg.activeResumeText)
+    )
     .addWidget(
       CardService.newTextInput()
         .setFieldName('candidateProfile')
@@ -65,14 +71,19 @@ function buildSettingsCard_(host) {
 
 function handleSaveSettings(e) {
   const f = e.formInput;
-  saveConfig({
+  const cfg = getConfig();
+  const updates = {
     provider: f.provider,
     model: f.model,
     apiKey: f.apiKey,
     baseUrl: f.baseUrl,
-    resumeFolderId: f.resumeFolderId,
+    activeResumeText: f.activeResumeText,
     candidateProfile: f.candidateProfile
-  });
+  };
+  if (f.activeResumeText && f.activeResumeText.trim() && !cfg.activeResumeTitle) {
+    updates.activeResumeTitle = 'Pasted Resume';
+  }
+  saveConfig(updates);
   return CardService.newActionResponseBuilder()
     .setNotification(CardService.newNotification().setText('Settings saved.'))
     .build();
@@ -121,8 +132,11 @@ function handleTestLlm() {
 
 function handleBindCurrentDoc() {
   const doc = DocumentApp.getActiveDocument();
-  saveConfig({ activeResumeDocId: doc.getId() });
+  saveConfig({
+    activeResumeTitle: doc.getName(),
+    activeResumeText: doc.getBody().getText()
+  });
   return CardService.newActionResponseBuilder()
-    .setNotification(CardService.newNotification().setText('Bound active resume: ' + doc.getName()))
+    .setNotification(CardService.newNotification().setText('Saved active resume: ' + doc.getName()))
     .build();
 }

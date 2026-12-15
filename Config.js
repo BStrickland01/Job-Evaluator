@@ -5,17 +5,18 @@ const DEFAULT_CANDIDATE_PROFILE = [
   'Core Stack: Senior Software Engineer / Architect — list your primary languages, frameworks, cloud platforms, and specialties here.'
 ].join('\n');
 
+const RESUME_CHUNK_SIZE_ = 2500;
+const RESUME_MAX_CHARS_ = 8000;
+
 function getConfig() {
   const props = PropertiesService.getUserProperties();
   return {
     provider: props.getProperty('LLM_PROVIDER') || 'gemini',
-    model: props.getProperty('LLM_MODEL') || 'gemini-4-hydrogen',
+    model: props.getProperty('LLM_MODEL') || 'gemini-3.5-flash-lite',
     apiKey: props.getProperty('LLM_API_KEY') || '',
     baseUrl: props.getProperty('LLM_BASE_URL') || '',
-    resumeFolderId: props.getProperty('RESUME_FOLDER_ID') || '',
-    activeResumeDocId: props.getProperty('ACTIVE_RESUME_DOC_ID') || '',
-    summarySheetId: props.getProperty('SUMMARY_SHEET_ID') || '',
-    includeExtendedCols: (props.getProperty('INCLUDE_EXTENDED_COLS') || 'true') === 'true',
+    activeResumeTitle: props.getProperty('ACTIVE_RESUME_TITLE') || '',
+    activeResumeText: loadResumeText_(props),
     candidateProfile: props.getProperty('CANDIDATE_PROFILE') || DEFAULT_CANDIDATE_PROFILE
   };
 }
@@ -26,14 +27,55 @@ function saveConfig(updates) {
   if (updates.model !== undefined) props.setProperty('LLM_MODEL', updates.model.trim());
   if (updates.apiKey && updates.apiKey.trim()) props.setProperty('LLM_API_KEY', updates.apiKey.trim());
   if (updates.baseUrl !== undefined) props.setProperty('LLM_BASE_URL', updates.baseUrl.trim());
-  if (updates.resumeFolderId !== undefined) props.setProperty('RESUME_FOLDER_ID', updates.resumeFolderId.trim());
-  if (updates.activeResumeDocId !== undefined) props.setProperty('ACTIVE_RESUME_DOC_ID', updates.activeResumeDocId.trim());
-  if (updates.summarySheetId !== undefined) props.setProperty('SUMMARY_SHEET_ID', updates.summarySheetId.trim());
-  if (updates.includeExtendedCols !== undefined) {
-    props.setProperty('INCLUDE_EXTENDED_COLS', updates.includeExtendedCols ? 'true' : 'false');
+  if (updates.activeResumeTitle !== undefined) {
+    props.setProperty('ACTIVE_RESUME_TITLE', updates.activeResumeTitle.trim());
+  }
+  if (updates.activeResumeText !== undefined) {
+    saveResumeText_(props, updates.activeResumeText);
   }
   if (updates.candidateProfile !== undefined) {
     props.setProperty('CANDIDATE_PROFILE', updates.candidateProfile.trim());
   }
   CacheService.getUserCache().remove('ACTIVE_RESUME_CACHE');
+}
+
+function loadResumeText_(props) {
+  const count = Number(props.getProperty('ACTIVE_RESUME_CHUNK_COUNT') || 0);
+  if (!count) return '';
+  const chunks = [];
+  for (let i = 0; i < count; i++) {
+    chunks.push(props.getProperty('ACTIVE_RESUME_CHUNK_' + i) || '');
+  }
+  return chunks.join('');
+}
+
+function saveResumeText_(props, rawText) {
+  const prevCount = Number(props.getProperty('ACTIVE_RESUME_CHUNK_COUNT') || 0);
+  const compacted = String(rawText || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, RESUME_MAX_CHARS_);
+
+  if (!compacted) {
+    props.deleteProperty('ACTIVE_RESUME_CHUNK_COUNT');
+    for (let i = 0; i < prevCount; i++) {
+      props.deleteProperty('ACTIVE_RESUME_CHUNK_' + i);
+    }
+    return;
+  }
+
+  const chunks = [];
+  for (let i = 0; i < compacted.length; i += RESUME_CHUNK_SIZE_) {
+    chunks.push(compacted.slice(i, i + RESUME_CHUNK_SIZE_));
+  }
+
+  chunks.forEach(function (chunk, idx) {
+    props.setProperty('ACTIVE_RESUME_CHUNK_' + idx, chunk);
+  });
+  props.setProperty('ACTIVE_RESUME_CHUNK_COUNT', String(chunks.length));
+
+  for (let i = chunks.length; i < prevCount; i++) {
+    props.deleteProperty('ACTIVE_RESUME_CHUNK_' + i);
+  }
 }

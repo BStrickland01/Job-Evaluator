@@ -153,7 +153,7 @@ function onGmailMessageOpen(e) {
       const authInfo = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL);
       CardService.newAuthorizationException()
         .setAuthorizationUrl(authInfo.getAuthorizationUrl())
-        .setResourceDisplayName('Job Opportunity Triage (Google Docs)')
+        .setResourceDisplayName('Job Opportunity Triage')
         .throwException();
     }
     console.error('onGmailMessageOpen failed:', err.stack || err);
@@ -217,7 +217,7 @@ function buildSetupRequiredCard_() {
     .setHeader(CardService.newCardHeader().setTitle('Setup Required'))
     .addSection(
       CardService.newCardSection()
-        .addWidget(CardService.newTextParagraph().setText('Configure your BYO-LLM provider, API key, and Resume Folder ID to start triaging emails.'))
+        .addWidget(CardService.newTextParagraph().setText('Configure your BYO-LLM provider, API key, and active resume in Settings to start triaging emails.'))
         .addWidget(CardService.newTextButton()
           .setText('Open Settings')
           .setOnClickAction(CardService.newAction().setFunctionName('onCommonHomepage')))

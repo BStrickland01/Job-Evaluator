@@ -7,8 +7,7 @@
     "https://www.googleapis.com/auth/gmail.addons.execute",
     "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
     "https://www.googleapis.com/auth/gmail.addons.current.action.compose",
-    "https://www.googleapis.com/auth/drive.readonly",
-    "https://www.googleapis.com/auth/documents",
+    "https://www.googleapis.com/auth/documents.currentonly",
     "https://www.googleapis.com/auth/script.external_request"
   ],  
   "urlFetchWhitelist": [
@@ -37,11 +36,6 @@
     "docs": {
       "homepageTrigger": {
         "runFunction": "onDocsHomepage"
-      }
-    },
-    "sheets": {
-      "homepageTrigger": {
-        "runFunction": "onSheetsHomepage"
       }
     }
   }
