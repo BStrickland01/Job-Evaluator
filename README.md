@@ -6,17 +6,14 @@ A Google Workspace Add-on for Gmail and Google Docs that audits inbound recruite
 
 - **BYO-LLM Routing:** Supports Google Gemini (defaults to `gemini-3.5-flash-lite`), OpenAI, Anthropic Claude, and OpenRouter / custom OpenAI-compatible endpoints.
 - **Honest Role Auditing:** Splits multi-role recruiter digests, calculates a match percentage, flags missing skills (with clickable **YouTube** tutorial links next to each missing skill) or pay/location mismatches, and recommends whether to apply.
-- **One-Click Reply Drafts:** Generates tailored Gmail reply drafts for three scenarios:
-  - **Draft: Connect** — Interested and sharing interview availability
-  - **Draft: Ask Info** — Requesting full JD, compensation range, and location/remote details
-  - **Draft: Decline** — Politely declining while keeping the door open on LinkedIn
+- **On-Demand Recruiter Verification:** Checks email authentication headers (`SPF`/`DKIM`/`DMARC`), sender/company domain alignment, RDAP domain age, hard red flags, staffing/VMS advisories, and optional Gemini web grounding when you click **Verify Recruiter**.
 - **Minimal, CASA-Free Permissions:** No broad Google Drive access (`drive.readonly` is not used). Paste your resume text directly in Gmail Settings, or open a native Google Doc resume and click **Bind Current Doc as Active Resume** (`documents.currentonly`).
 
 ![Job Opportunity Triage in Gmail](assets/screenshot-triage.jpg)
 
 ### Detailed Evaluation Example
 
-When an email includes full requirements, clearance notes, or hybrid/location contingencies, the add-on flags missing skills with clickable **YouTube** tutorial links, calculates the match percentage, and highlights the recommended draft action (e.g., **Draft: Ask Info**):
+When an email includes full requirements, clearance notes, or hybrid/location contingencies, the add-on flags missing skills with clickable **YouTube** tutorial links, calculates the match percentage, and offers an on-demand **Verify Recruiter** check:
 
 ![Detailed Job Description and Evaluation](assets/screenshot-detailed-triage.jpg)
 

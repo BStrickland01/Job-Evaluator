@@ -108,34 +108,6 @@ function onGmailMessageOpen(e) {
         });
       }
 
-      const recommendedReply = /^yes\b/i.test(opp.shouldIApply)
-        ? 'interested'
-        : (/^no\b/i.test(opp.shouldIApply) ? 'decline' : 'more_info');
-
-      const draftButtons = CardService.newButtonSet();
-      [
-        { label: 'Draft: Connect', type: 'interested' },
-        { label: 'Draft: Ask Info', type: 'more_info' },
-        { label: 'Draft: Decline', type: 'decline' }
-      ].forEach(function (opt) {
-        const action = CardService.newAction()
-          .setFunctionName('handleDraftReply')
-          .setParameters({
-            messageId: messageId,
-            oppJson: JSON.stringify(opp),
-            replyType: opt.type
-          });
-        const btn = CardService.newTextButton()
-          .setText(opt.label)
-          .setComposeAction(action, CardService.ComposedEmailType.REPLY_AS_DRAFT);
-        if (opt.type === recommendedReply) {
-          btn.setTextButtonStyle(CardService.TextButtonStyle.FILLED);
-        }
-        draftButtons.addButton(btn);
-      });
-
-      section.addWidget(draftButtons);
-
       const verifyAction = CardService.newAction()
         .setFunctionName('handleVerifyRecruiter')
         .setParameters({
@@ -146,6 +118,7 @@ function onGmailMessageOpen(e) {
       section.addWidget(
         CardService.newTextButton()
           .setText('Verify Recruiter')
+          .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
           .setOnClickAction(verifyAction)
       );
 
@@ -175,33 +148,6 @@ function onGmailMessageOpen(e) {
       .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(String(err.message || err))))
       .build();
     return finishCardResponse_(errorCard, isButtonAction);
-  }
-}
-
-function handleDraftReply(e) {
-  try {
-    GmailApp.setCurrentMessageAccessToken(e.gmail.accessToken);
-    const message = GmailApp.getMessageById(e.parameters.messageId);
-    const opp = JSON.parse(e.parameters.oppJson);
-    const replyType = (e.parameters && e.parameters.replyType) || 'interested';
-    const cfg = getConfig();
-    const resume = getActiveResume();
-
-    const replyText = draftReplyWithLlm(
-      { subject: message.getSubject(), body: extractReadableBody_(message) },
-      opp,
-      resume.text,
-      cfg.candidateProfile,
-      replyType
-    );
-    const draft = message.createDraftReply(replyText);
-
-    return CardService.newComposeActionResponseBuilder()
-      .setGmailDraft(draft)
-      .build();
-  } catch (err) {
-    console.error('handleDraftReply failed:', err.stack || err);
-    throw err;
   }
 }
 

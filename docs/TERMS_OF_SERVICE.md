@@ -7,17 +7,17 @@ By installing or using Job Opportunity Triage ("the Add-on"), you agree to these
 
 ## 1. Description of Service
 
-Job Opportunity Triage is an open-source Google Workspace Add-on (licensed under the [MIT License](../LICENSE)) that helps evaluate inbound job outreach emails and draft responses using your own third-party LLM API key.
+Job Opportunity Triage is an open-source Google Workspace Add-on (licensed under the [MIT License](../LICENSE)) that helps evaluate inbound job outreach emails using your own third-party LLM API key.
 
 ## 2. Your Responsibilities
 
 - **API Keys & Usage Costs:** You are solely responsible for obtaining, securing, and paying any usage fees associated with your chosen LLM provider (Google Gemini, OpenAI, Anthropic, OpenRouter, or custom endpoints).
-- **Review Before Sending:** AI-generated job evaluations, match scores, and reply drafts are informational aids only. You are solely responsible for reviewing any draft before sending it or making career/application decisions.
+- **Review Before Acting:** AI-generated job evaluations and match scores are informational aids only. You are solely responsible for making career/application decisions.
 - **Compliance:** You agree not to use the Add-on in violation of applicable laws or Google's and your LLM provider's terms of service.
 
 ## 3. Intellectual Property
 
-The Add-on source code is provided under the [MIT License](../LICENSE). All rights to your emails, resumes, and generated drafts remain yours.
+The Add-on source code is provided under the [MIT License](../LICENSE). All rights to your emails and resumes remain yours.
 
 ## 4. Disclaimer of Warranties
 
