@@ -644,7 +644,7 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
       )
   );
 
-  return card.build();
+  return addBrandingFooter_(card).build();
 }
 
 function handleVerifyRecruiter(e) {
@@ -695,16 +695,17 @@ function handleVerifyRecruiter(e) {
       .build();
   } catch (err) {
     console.error('handleVerifyRecruiter failed:', err && (err.stack || err));
-    const errCard = CardService.newCardBuilder()
-      .setHeader(CardService.newCardHeader().setTitle('Verification Error'))
-      .addSection(
-        CardService.newCardSection()
-          .addWidget(CardService.newTextParagraph().setText(escapeHtml_(String((err && err.message) || err))))
-          .addWidget(CardService.newTextButton()
-            .setText('Back to Role')
-            .setOnClickAction(CardService.newAction().setFunctionName('handleBackToRole')))
-      )
-      .build();
+    const errCard = addBrandingFooter_(
+      CardService.newCardBuilder()
+        .setHeader(CardService.newCardHeader().setTitle('Verification Error'))
+        .addSection(
+          CardService.newCardSection()
+            .addWidget(CardService.newTextParagraph().setText(escapeHtml_(String((err && err.message) || err))))
+            .addWidget(CardService.newTextButton()
+              .setText('Back to Role')
+              .setOnClickAction(CardService.newAction().setFunctionName('handleBackToRole')))
+        )
+    ).build();
 
     return CardService.newActionResponseBuilder()
       .setNavigation(CardService.newNavigation().pushCard(errCard))

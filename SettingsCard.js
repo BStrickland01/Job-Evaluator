@@ -61,12 +61,7 @@ function buildSettingsCard_(host) {
     );
   }
 
-  card.addSection(
-    CardService.newCardSection()
-      .addWidget(CardService.newTextParagraph().setText('Strictly Consulting LLC'))
-  );
-
-  return card.build();
+  return addBrandingFooter_(card).build();
 }
 
 function handleSaveSettings(e) {
@@ -109,20 +104,22 @@ function handleTestLlm() {
       ? 'Parsed ' + sample.length + ' role(s): ' + sample[0].jobMatchPercent + '% match — ' + sample[0].shouldIApply
       : 'Connected, but 0 roles returned.';
 
-    const card = CardService.newCardBuilder()
-      .setHeader(CardService.newCardHeader().setTitle('LLM Connection Passed'))
-      .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(summary)))
-      .build();
+    const card = addBrandingFooter_(
+      CardService.newCardBuilder()
+        .setHeader(CardService.newCardHeader().setTitle('LLM Connection Passed'))
+        .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(summary)))
+    ).build();
 
     return CardService.newActionResponseBuilder()
       .setNavigation(CardService.newNavigation().pushCard(card))
       .build();
   } catch (err) {
     console.error('handleTestLlm failed:', err.stack || err);
-    const errCard = CardService.newCardBuilder()
-      .setHeader(CardService.newCardHeader().setTitle('LLM Connection Failed'))
-      .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(String(err.message || err))))
-      .build();
+    const errCard = addBrandingFooter_(
+      CardService.newCardBuilder()
+        .setHeader(CardService.newCardHeader().setTitle('LLM Connection Failed'))
+        .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(String(err.message || err))))
+    ).build();
 
     return CardService.newActionResponseBuilder()
       .setNavigation(CardService.newNavigation().pushCard(errCard))

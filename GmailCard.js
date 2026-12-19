@@ -45,18 +45,19 @@ function onGmailMessageOpen(e) {
       .setParameters({ isAction: 'true', forceRefresh: 'true' });
 
     if (!opportunities.length) {
-      const emptyCard = CardService.newCardBuilder()
-        .setHeader(CardService.newCardHeader().setTitle('No Qualified Roles Found'))
-        .addSection(
-          CardService.newCardSection()
-            .addWidget(CardService.newTextParagraph().setText(
-              'This message appears to be a newsletter, alert noise, or non-job email.\n\nActive Resume: ' + resume.title
-            ))
-            .addWidget(CardService.newTextButton()
-              .setText('Re-evaluate')
-              .setOnClickAction(reevalAction))
-        )
-        .build();
+      const emptyCard = addBrandingFooter_(
+        CardService.newCardBuilder()
+          .setHeader(CardService.newCardHeader().setTitle('No Qualified Roles Found'))
+          .addSection(
+            CardService.newCardSection()
+              .addWidget(CardService.newTextParagraph().setText(
+                'This message appears to be a newsletter, alert noise, or non-job email.\n\nActive Resume: ' + resume.title
+              ))
+              .addWidget(CardService.newTextButton()
+                .setText('Re-evaluate')
+                .setOnClickAction(reevalAction))
+          )
+      ).build();
       return finishCardResponse_(emptyCard, isButtonAction);
     }
 
@@ -133,7 +134,7 @@ function onGmailMessageOpen(e) {
       )
     );
 
-    return finishCardResponse_(card.build(), isButtonAction);
+    return finishCardResponse_(addBrandingFooter_(card).build(), isButtonAction);
   } catch (err) {
     if (/do not have permission|Required permissions/i.test(String(err.message))) {
       const authInfo = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL);
@@ -143,10 +144,11 @@ function onGmailMessageOpen(e) {
         .throwException();
     }
     console.error('onGmailMessageOpen failed:', err.stack || err);
-    const errorCard = CardService.newCardBuilder()
-      .setHeader(CardService.newCardHeader().setTitle('Evaluation Error'))
-      .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(String(err.message || err))))
-      .build();
+    const errorCard = addBrandingFooter_(
+      CardService.newCardBuilder()
+        .setHeader(CardService.newCardHeader().setTitle('Evaluation Error'))
+        .addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText(String(err.message || err))))
+    ).build();
     return finishCardResponse_(errorCard, isButtonAction);
   }
 }
@@ -172,16 +174,17 @@ function extractReadableBody_(message) {
 }
 
 function buildSetupRequiredCard_() {
-  return CardService.newCardBuilder()
-    .setHeader(CardService.newCardHeader().setTitle('Setup Required'))
-    .addSection(
-      CardService.newCardSection()
-        .addWidget(CardService.newTextParagraph().setText('Configure your BYO-LLM provider, API key, and active resume in Settings to start triaging emails.'))
-        .addWidget(CardService.newTextButton()
-          .setText('Open Settings')
-          .setOnClickAction(CardService.newAction().setFunctionName('onCommonHomepage')))
-    )
-    .build();
+  return addBrandingFooter_(
+    CardService.newCardBuilder()
+      .setHeader(CardService.newCardHeader().setTitle('Setup Required'))
+      .addSection(
+        CardService.newCardSection()
+          .addWidget(CardService.newTextParagraph().setText('Configure your BYO-LLM provider, API key, and active resume in Settings to start triaging emails.'))
+          .addWidget(CardService.newTextButton()
+            .setText('Open Settings')
+            .setOnClickAction(CardService.newAction().setFunctionName('onCommonHomepage')))
+      )
+  ).build();
 }
 
 function finishCardResponse_(card, isButtonAction) {

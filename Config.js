@@ -7,6 +7,19 @@ const DEFAULT_CANDIDATE_PROFILE = [
 
 const RESUME_CHUNK_SIZE_ = 2500;
 const RESUME_MAX_CHARS_ = 8000;
+const BRANDING_FOOTER_IMAGE_URL_ = 'https://raw.githubusercontent.com/BStrickland01/Job-Evaluator/main/assets/footer-banner.png';
+
+function addBrandingFooter_(card) {
+  card.addSection(
+    CardService.newCardSection()
+      .addWidget(
+        CardService.newImage()
+          .setImageUrl(BRANDING_FOOTER_IMAGE_URL_)
+          .setAltText('Powered by: Strictly Consulting LLC')
+      )
+  );
+  return card;
+}
 
 function getConfig() {
   const props = PropertiesService.getUserProperties();
