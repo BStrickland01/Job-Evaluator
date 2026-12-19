@@ -500,7 +500,7 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
         .setText('<font color="' + riskColor + '"><b>' + escapeHtml_(risk.riskLevel) + ' RISK</b></font>')
         .setWrapText(true))
       .addWidget(CardService.newTextParagraph()
-        .setText(escapeHtml_(risk.summaryReason || '')))
+        .setText(highlightFreeWebmailRed_(risk.summaryReason || '')))
   );
 
   // Hard red flags section
@@ -559,7 +559,7 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
         .setText(buildEmailAuthLegend_(assessment.auth)))
       .addWidget(CardService.newDecoratedText()
         .setTopLabel('Sender & Company Domain')
-        .setText(escapeHtml_((assessment.domainCheck && assessment.domainCheck.summary) || 'Unavailable'))
+        .setText(highlightFreeWebmailRed_((assessment.domainCheck && assessment.domainCheck.summary) || 'Unavailable'))
         .setWrapText(true))
       .addWidget(CardService.newDecoratedText()
         .setTopLabel('Domain Age (RDAP)')
@@ -732,6 +732,15 @@ function buildEmailAuthLegend_(auth) {
     lines.push('<i>Note: permerror/temperror usually indicates a sender DNS/IT misconfiguration, not confirmed spoofing.</i>');
   }
   return lines.join('<br>');
+}
+
+function highlightFreeWebmailRed_(text) {
+  return escapeHtml_(text).replace(
+    /Free webmail sender(?:\s*\([^)]*\))?/gi,
+    function (match) {
+      return '<font color="#D93025"><b>' + match + '</b></font>';
+    }
+  );
 }
 
 function escapeAttr_(str) {
