@@ -553,7 +553,7 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
       .setHeader('Technical Checks')
       .addWidget(CardService.newDecoratedText()
         .setTopLabel('Email Auth (SPF / DKIM / DMARC)')
-        .setText(escapeHtml_((assessment.auth && assessment.auth.summary) || 'Unavailable'))
+        .setText(formatEmailAuthSummaryHtml_(assessment.auth))
         .setWrapText(true))
       .addWidget(CardService.newTextParagraph()
         .setText(buildEmailAuthLegend_(assessment.auth)))
@@ -716,6 +716,30 @@ function handleBackToRole() {
   return CardService.newActionResponseBuilder()
     .setNavigation(CardService.newNavigation().popCard())
     .build();
+}
+
+function formatAuthStatusHtml_(status) {
+  const s = String(status || 'none').toLowerCase().trim();
+  const safe = escapeHtml_(s);
+  if (s === 'pass' || s === 'bestguesspass') {
+    return '<font color="#2E9E4F"><b>' + safe + '</b></font>';
+  }
+  if (s === 'fail' || s === 'softfail') {
+    return '<font color="#D93025"><b>' + safe + '</b></font>';
+  }
+  if (s === 'none' || s === 'neutral' || s === 'missing' || s === 'permerror' || s === 'temperror') {
+    return '<font color="#E37400"><b>' + safe + '</b></font>';
+  }
+  return safe;
+}
+
+function formatEmailAuthSummaryHtml_(auth) {
+  if (!auth || !auth.hasHeader) {
+    return escapeHtml_((auth && auth.summary) || 'Unavailable');
+  }
+  return 'SPF: ' + formatAuthStatusHtml_(auth.spf) +
+    ' • DKIM: ' + formatAuthStatusHtml_(auth.dkim) +
+    ' • DMARC: ' + formatAuthStatusHtml_(auth.dmarc);
 }
 
 function buildEmailAuthLegend_(auth) {
