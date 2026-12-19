@@ -72,7 +72,7 @@ function onGmailMessageOpen(e) {
         .setHeader('Role #' + (idx + 1) + ': ' + opp.recruitingCompanyName)
         .addWidget(CardService.newDecoratedText()
           .setTopLabel('Should I Apply')
-          .setText('<b>' + escapeHtml_(opp.shouldIApply) + '</b>')
+          .setText(formatShouldIApplyHtml_(opp.shouldIApply))
           .setWrapText(true))
         .addWidget(CardService.newDecoratedText()
           .setTopLabel('Job Match % | Terms')
@@ -194,6 +194,12 @@ function finishCardResponse_(card, isButtonAction) {
       .build();
   }
   return card;
+}
+
+function formatShouldIApplyHtml_(raw) {
+  return escapeHtml_(raw).replace(/^(Yes|No)\b/i, function (match) {
+    return '<b>' + match + '</b>';
+  });
 }
 
 function escapeHtml_(str) {
