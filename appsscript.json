@@ -15,7 +15,8 @@
     "https://api.openai.com/",
     "https://api.anthropic.com/",
     "https://openrouter.ai/api/",
-    "https://api.groq.com/openai/"
+    "https://api.groq.com/openai/",
+    "https://rdap.org/"
   ],
   "addOns": {
     "common": {

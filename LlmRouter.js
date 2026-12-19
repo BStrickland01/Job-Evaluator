@@ -124,6 +124,146 @@ function draftReplyWithLlm(emailData, opp, resumeText, candidateProfile, replyTy
   return dispatchLlmCall_(cfg, systemPrompt, userPrompt, false);
 }
 
+function verifyRecruiterWithLlm(recruiterInfo) {
+  const cfg = getConfig();
+  if (cfg.provider !== 'gemini' || !cfg.apiKey) {
+    return {
+      skipped: true,
+      reason: 'Live web search skipped (requires Google Gemini provider and API key in Settings).',
+      verdict: 'unknown',
+      summary: '',
+      findings: [],
+      sources: []
+    };
+  }
+
+  const info = recruiterInfo || {};
+  const prompt = [
+    'Verify the legitimacy of this recruiting company and outreach.',
+    'Check official website/domain alignment, public reviews, and any scam/phishing reports on Reddit, BBB, Glassdoor, or LinkedIn.',
+    'Company: ' + (info.companyName || 'Unknown'),
+    'Recruiter Name: ' + (info.recruiterName || 'Unknown'),
+    'Sender Domain: ' + (info.senderDomain || 'Unknown'),
+    'Claimed Website: ' + (info.website || 'Not Listed'),
+    'Email Subject: ' + (info.subject || ''),
+    '',
+    'Return ONLY a compact JSON object (no markdown fences) with this exact shape:',
+    '{"verdict":"legitimate|caution|high_risk|unknown","summary":"<1-2 sentence summary>","findings":["<concise bullet>", "..."]}'
+  ].join('\n');
+
+  try {
+    const model = 'gemini-3.5-flash-lite';
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(cfg.apiKey);
+
+    const res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      muteHttpExceptions: true,
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ googleSearch: {} }]
+      })
+    });
+
+    const bodyText = res.getContentText();
+    if (res.getResponseCode() >= 400) {
+      let msg = bodyText;
+      try {
+        const errJson = JSON.parse(bodyText);
+        if (errJson.error && errJson.error.message) msg = errJson.error.message;
+      } catch (e) {}
+      throw new Error('HTTP ' + res.getResponseCode() + ': ' + msg);
+    }
+
+    const json = JSON.parse(bodyText);
+    const candidate = (json.candidates && json.candidates[0]) || {};
+    const parts = (candidate.content && candidate.content.parts) || [];
+    const outputPart = parts.find(function (p) { return !p.thought && p.text; }) || parts[parts.length - 1];
+    const rawText = (outputPart && outputPart.text) ? String(outputPart.text).trim() : '';
+
+    const sources = [];
+    const seenUrls = {};
+    const chunks = (candidate.groundingMetadata && candidate.groundingMetadata.groundingChunks) || [];
+    chunks.forEach(function (chunk) {
+      const web = chunk && chunk.web;
+      const uri = web && web.uri ? String(web.uri).trim() : '';
+      if (!/^https?:\/\//i.test(uri) || seenUrls[uri] || sources.length >= 5) return;
+      seenUrls[uri] = true;
+      sources.push({
+        title: String((web && web.title) || uri).trim().slice(0, 80),
+        url: uri
+      });
+    });
+
+    const cleaned = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    let verdict = 'unknown';
+    let summary = '';
+    let findings = [];
+
+    try {
+      const parsed = JSON.parse(cleaned);
+      const rawVerdict = String(parsed.verdict || '').toLowerCase().trim();
+      if (rawVerdict === 'legitimate' || rawVerdict === 'caution' || rawVerdict === 'high_risk' || rawVerdict === 'unknown') {
+        verdict = rawVerdict;
+      }
+      summary = String(parsed.summary || '').trim().slice(0, 400);
+      if (Array.isArray(parsed.findings)) {
+        findings = parsed.findings
+          .map(function (f) { return String(f || '').trim(); })
+          .filter(Boolean)
+          .slice(0, 5);
+      }
+    } catch (parseErr) {
+      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const parsedFallback = JSON.parse(jsonMatch[0]);
+          const rv = String(parsedFallback.verdict || '').toLowerCase().trim();
+          if (rv === 'legitimate' || rv === 'caution' || rv === 'high_risk' || rv === 'unknown') {
+            verdict = rv;
+          }
+          summary = String(parsedFallback.summary || '').trim().slice(0, 400);
+          if (Array.isArray(parsedFallback.findings)) {
+            findings = parsedFallback.findings
+              .map(function (f) { return String(f || '').trim(); })
+              .filter(Boolean)
+              .slice(0, 5);
+          }
+        } catch (nestedErr) {
+          summary = cleaned.slice(0, 350);
+        }
+      } else {
+        summary = cleaned.slice(0, 350);
+      }
+    }
+
+    return {
+      skipped: false,
+      reason: '',
+      verdict: verdict,
+      summary: summary || 'No web summary returned.',
+      findings: findings,
+      sources: sources
+    };
+  } catch (err) {
+    console.warn('verifyRecruiterWithLlm failed:', err && (err.stack || err));
+    return {
+      skipped: true,
+      reason: 'Live web search unavailable: ' + String((err && err.message) || err).slice(0, 140),
+      verdict: 'unknown',
+      summary: '',
+      findings: [],
+      sources: []
+    };
+  }
+}
+
 function dispatchLlmCall_(cfg, systemPrompt, userPrompt, expectJson) {
   switch (cfg.provider) {
     case 'gemini':

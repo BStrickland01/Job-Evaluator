@@ -136,6 +136,19 @@ function onGmailMessageOpen(e) {
 
       section.addWidget(draftButtons);
 
+      const verifyAction = CardService.newAction()
+        .setFunctionName('handleVerifyRecruiter')
+        .setParameters({
+          messageId: messageId,
+          oppJson: JSON.stringify(opp),
+          forceRefresh: 'false'
+        });
+      section.addWidget(
+        CardService.newTextButton()
+          .setText('Verify Recruiter')
+          .setOnClickAction(verifyAction)
+      );
+
       card.addSection(section);
     });
 
