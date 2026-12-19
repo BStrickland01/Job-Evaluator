@@ -406,6 +406,9 @@ function computeRecruiterRisk_(signals) {
     if (rdap.isNewDomain) mediumReasons.push('Domain registered under 90 days ago');
     if (web.verdict === 'caution') mediumReasons.push('Web check suggests caution');
     if (!auth.hasHeader) mediumReasons.push('Missing Authentication-Results header');
+    if (auth.hasHeader && auth.spf === 'none' && auth.dkim === 'none' && auth.dmarc === 'none') {
+      mediumReasons.push('No SPF/DKIM/DMARC authentication results found');
+    }
     if (vmsAdvisories.length > 0 && (rdap.ageDays === null || web.skipped || web.verdict !== 'legitimate')) {
       mediumReasons.push('Staffing/VMS PII requested; verify recruiter independently');
     }
@@ -677,7 +680,10 @@ function handleVerifyRecruiter(e) {
         replyTo: message.getReplyTo(),
         subject: message.getSubject(),
         body: extractReadableBody_(message),
-        authResultsHeader: message.getHeader('Authentication-Results') || ''
+        authResultsHeader: [
+          message.getHeader('Authentication-Results') || '',
+          message.getHeader('ARC-Authentication-Results') || ''
+        ].filter(Boolean).join('\n')
       };
       assessment = assessRecruiter_(emailData, opp);
       try {
@@ -744,19 +750,56 @@ function formatEmailAuthSummaryHtml_(auth) {
 }
 
 function buildEmailAuthLegend_(auth) {
-  const lines = [
-    '<b>SPF</b>: Sender server is authorized by the domain.',
-    '<b>DKIM</b>: Cryptographic signature confirms email integrity.',
-    '<b>DMARC</b>: Domain policy confirming SPF or DKIM alignment.'
-  ];
-  const statuses = auth ? [auth.spf, auth.dkim, auth.dmarc] : [];
-  const hasDnsError = statuses.some(function (s) {
-    return /^(permerror|temperror)$/i.test(String(s || ''));
-  });
-  if (hasDnsError) {
-    lines.push('<i>Note: permerror/temperror usually indicates a sender DNS/IT misconfiguration, not confirmed spoofing.</i>');
+  if (!auth || !auth.hasHeader) {
+    return [
+      '<b>SPF</b>: Checks whether the sending server is authorized by the domain (not present in headers).',
+      '<b>DKIM</b>: Checks the email\'s cryptographic signature (not present in headers).',
+      '<b>DMARC</b>: Checks the domain\'s SPF/DKIM alignment policy (not present in headers).'
+    ].join('<br>');
   }
-  return lines.join('<br>');
+
+  const spf = String(auth.spf || 'none').toLowerCase().trim();
+  const dkim = String(auth.dkim || 'none').toLowerCase().trim();
+  const dmarc = String(auth.dmarc || 'none').toLowerCase().trim();
+
+  let spfDesc;
+  if (spf === 'pass') {
+    spfDesc = 'Sending server is authorized by the domain.';
+  } else if (spf === 'fail' || spf === 'softfail') {
+    spfDesc = 'Sending server is NOT authorized by the domain.';
+  } else if (spf === 'permerror' || spf === 'temperror') {
+    spfDesc = 'Error reading the domain\'s SPF DNS record (usually IT misconfiguration).';
+  } else {
+    spfDesc = 'No SPF authorization record or result found for this email.';
+  }
+
+  let dkimDesc;
+  if (dkim === 'pass') {
+    dkimDesc = 'Cryptographic signature verified; email was not altered.';
+  } else if (dkim === 'fail') {
+    dkimDesc = 'Cryptographic signature failed (possible spoofing or tampering).';
+  } else if (dkim === 'permerror' || dkim === 'temperror') {
+    dkimDesc = 'Sender\'s DKIM DNS record has a configuration error (usually IT misconfiguration, not confirmed spoofing).';
+  } else {
+    dkimDesc = 'No cryptographic signature result found for this email.';
+  }
+
+  let dmarcDesc;
+  if (dmarc === 'pass' || dmarc === 'bestguesspass') {
+    dmarcDesc = 'Domain policy passed (SPF or DKIM aligned with the sender domain).';
+  } else if (dmarc === 'fail') {
+    dmarcDesc = 'Domain policy failed (neither SPF nor DKIM aligned with the sender domain).';
+  } else if (dmarc === 'permerror' || dmarc === 'temperror') {
+    dmarcDesc = 'Error reading the domain\'s DMARC DNS policy (usually IT misconfiguration).';
+  } else {
+    dmarcDesc = 'No DMARC policy or result found for this email.';
+  }
+
+  return [
+    '<b>SPF</b>: ' + spfDesc,
+    '<b>DKIM</b>: ' + dkimDesc,
+    '<b>DMARC</b>: ' + dmarcDesc
+  ].join('<br>');
 }
 
 function highlightFreeWebmailRed_(text) {
