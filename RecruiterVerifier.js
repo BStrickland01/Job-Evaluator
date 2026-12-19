@@ -81,6 +81,109 @@ function extractRootDomain_(host) {
   return lastTwo;
 }
 
+function extractUnfoldedHeaderBlock_(rawContent) {
+  const raw = String(rawContent || '');
+  if (!raw) return '';
+  const splitMatch = raw.match(/\r?\n\r?\n/);
+  const block = splitMatch ? raw.slice(0, splitMatch.index) : raw;
+  return block.replace(/\r?\n[ \t]+/g, ' ');
+}
+
+function getAllHeadersFromBlock_(unfoldedBlock, headerName) {
+  if (!unfoldedBlock || !headerName) return [];
+  const escaped = String(headerName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^' + escaped + '\\s*:\\s*(.*)$', 'i');
+  const values = [];
+  unfoldedBlock.split(/\r?\n/).forEach(function (line) {
+    const m = line.match(re);
+    if (m && m[1]) {
+      values.push(m[1].trim());
+    }
+  });
+  return values;
+}
+
+function extractMessageHeaderSignals_(message) {
+  let rawBlock = '';
+  try {
+    if (message && typeof message.getRawContent === 'function') {
+      rawBlock = extractUnfoldedHeaderBlock_(message.getRawContent());
+    }
+  } catch (rawErr) {
+    console.warn('getRawContent unavailable, falling back to getHeader:', rawErr && rawErr.message);
+  }
+
+  const googleAuth = [];
+  const otherAuth = [];
+  if (rawBlock) {
+    getAllHeadersFromBlock_(rawBlock, 'Authentication-Results').forEach(function (val) {
+      if (/mx\.google\.com/i.test(val)) {
+        googleAuth.push(val);
+      } else {
+        otherAuth.push(val);
+      }
+    });
+    getAllHeadersFromBlock_(rawBlock, 'ARC-Authentication-Results').forEach(function (val) {
+      otherAuth.push(val);
+    });
+  }
+
+  if (!googleAuth.length && !otherAuth.length && message && typeof message.getHeader === 'function') {
+    const ar = message.getHeader('Authentication-Results') || '';
+    const arc = message.getHeader('ARC-Authentication-Results') || '';
+    if (ar) (/mx\.google\.com/i.test(ar) ? googleAuth : otherAuth).push(ar);
+    if (arc) otherAuth.push(arc);
+  }
+
+  const authResultsHeader = googleAuth.concat(otherAuth).join('\n');
+
+  const knownUserEmails = [];
+  const seen = {};
+  function addUserEmail_(raw) {
+    extractAllEmailAddresses_(raw).forEach(function (addr) {
+      if (!seen[addr]) {
+        seen[addr] = true;
+        knownUserEmails.push(addr);
+      }
+    });
+  }
+
+  if (rawBlock) {
+    getAllHeadersFromBlock_(rawBlock, 'Delivered-To').forEach(addUserEmail_);
+    getAllHeadersFromBlock_(rawBlock, 'X-Original-To').forEach(addUserEmail_);
+    const receivedLines = getAllHeadersFromBlock_(rawBlock, 'Received');
+    if (receivedLines.length > 0) {
+      const forMatch = receivedLines[0].match(/\bfor\s+<?([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})>?/i);
+      if (forMatch && forMatch[1]) addUserEmail_(forMatch[1]);
+    }
+  }
+
+  if (message && typeof message.getHeader === 'function') {
+    addUserEmail_(message.getHeader('Delivered-To') || '');
+    addUserEmail_(message.getHeader('X-Original-To') || '');
+  }
+
+  try {
+    if (typeof Session !== 'undefined' && Session.getActiveUser) {
+      addUserEmail_(Session.getActiveUser().getEmail() || '');
+    }
+  } catch (userErr) {}
+
+  try {
+    if (typeof getConfig === 'function') {
+      const cfg = getConfig();
+      if (cfg && cfg.activeResumeText) {
+        addUserEmail_(cfg.activeResumeText);
+      }
+    }
+  } catch (cfgErr) {}
+
+  return {
+    authResultsHeader: authResultsHeader,
+    knownUserEmails: knownUserEmails
+  };
+}
+
 function parseAuthenticationResults_(headerValue) {
   const raw = String(headerValue || '').trim();
   if (!raw) {
@@ -95,13 +198,28 @@ function parseAuthenticationResults_(headerValue) {
     };
   }
 
-  const spfMatch = raw.match(/\bspf\s*=\s*([a-z0-9_-]+)/i);
-  const dkimMatch = raw.match(/\bdkim\s*=\s*([a-z0-9_-]+)/i);
-  const dmarcMatch = raw.match(/\bdmarc\s*=\s*([a-z0-9_-]+)/i);
+  let spf = '';
+  let dkim = '';
+  let dmarc = '';
 
-  const spf = spfMatch ? spfMatch[1].toLowerCase() : 'none';
-  const dkim = dkimMatch ? dkimMatch[1].toLowerCase() : 'none';
-  const dmarc = dmarcMatch ? dmarcMatch[1].toLowerCase() : 'none';
+  raw.split(/\r?\n/).forEach(function (line) {
+    if (!spf) {
+      const spfMatch = line.match(/\bspf\s*=\s*([a-z0-9_-]+)/i);
+      if (spfMatch) spf = spfMatch[1].toLowerCase();
+    }
+    if (!dkim) {
+      const dkimMatch = line.match(/\bdkim\s*=\s*([a-z0-9_-]+)/i);
+      if (dkimMatch) dkim = dkimMatch[1].toLowerCase();
+    }
+    if (!dmarc) {
+      const dmarcMatch = line.match(/\bdmarc\s*=\s*([a-z0-9_-]+)/i);
+      if (dmarcMatch) dmarc = dmarcMatch[1].toLowerCase();
+    }
+  });
+
+  spf = spf || 'none';
+  dkim = dkim || 'none';
+  dmarc = dmarc || 'none';
 
   const failRegex = /^(fail|softfail|permerror)$/i;
   const hasFail = failRegex.test(spf) || failRegex.test(dkim) || failRegex.test(dmarc);
@@ -307,23 +425,42 @@ function normalizeEmailForCompare_(addr) {
   return local + '@' + domain;
 }
 
-function scanAdditionalFreeWebmailFlags_(emailData) {
+function inspectAdditionalFreeWebmail_(emailData) {
   const data = emailData || {};
   const flags = [];
-  const recipientNorm = normalizeEmailForCompare_(data.deliveredTo || data.recipientEmail || '');
-  const toCcEmails = extractAllEmailAddresses_((data.to || '') + ' ' + (data.cc || ''));
-  const recipientInToCc = Boolean(recipientNorm) && toCcEmails.some(function (addr) {
-    return normalizeEmailForCompare_(addr) === recipientNorm;
+  const knownUserSet = {};
+  let hasKnownUser = false;
+
+  const rawKnown = Array.isArray(data.knownUserEmails) ? data.knownUserEmails.slice() : [];
+  if (data.deliveredTo) rawKnown.push(data.deliveredTo);
+  if (data.recipientEmail) rawKnown.push(data.recipientEmail);
+  rawKnown.forEach(function (entry) {
+    extractAllEmailAddresses_(entry).forEach(function (addr) {
+      const norm = normalizeEmailForCompare_(addr);
+      if (norm) {
+        knownUserSet[norm] = true;
+        hasKnownUser = true;
+      }
+    });
   });
+
+  const toHeader = String(data.to || '');
+  const ccHeader = String(data.cc || '');
+  const toCcRaw = toHeader + ' ' + ccHeader;
+  const toCcEmails = extractAllEmailAddresses_(toCcRaw);
+  const recipientInToCc = hasKnownUser && toCcEmails.some(function (addr) {
+    return Boolean(knownUserSet[normalizeEmailForCompare_(addr)]);
+  });
+  const hasQuotedSelfEmailDisplay = /["'][^"']*@[a-z0-9.-]+\.[a-z]{2,}["']\s*<[^>]+>/i.test(toHeader);
 
   const flaggedInToCc = {};
   const toCcWebmail = [];
   toCcEmails.forEach(function (addr) {
     const root = extractRootDomain_(extractDomainFromAddress_(addr));
     if (!root || !FREE_WEBMAIL_DOMAINS_[root]) return;
-    if (recipientNorm) {
-      if (normalizeEmailForCompare_(addr) === recipientNorm) return;
-    } else if (toCcEmails.length <= 1) {
+    if (hasKnownUser) {
+      if (knownUserSet[normalizeEmailForCompare_(addr)]) return;
+    } else if (toCcEmails.length <= 1 && !hasQuotedSelfEmailDisplay) {
       return;
     }
     flaggedInToCc[addr] = true;
@@ -332,10 +469,10 @@ function scanAdditionalFreeWebmailFlags_(emailData) {
 
   if (toCcWebmail.length > 0) {
     const list = toCcWebmail.slice(0, 3).join(', ');
-    if (recipientNorm && !recipientInToCc) {
-      flags.push('Additional free webmail address in To/Cc (' + list + ') — BCC\'d via third-party webmail');
+    if (hasKnownUser && !recipientInToCc) {
+      flags.push('Third-party free webmail address in To/Cc (' + list + ') — you were BCC\'d; replies or forwarding could expose your personal info to this account');
     } else {
-      flags.push('Additional free webmail address in To/Cc (' + list + ')');
+      flags.push('Additional third-party free webmail address in To/Cc (' + list + ') — Reply-All or forwarding could expose your personal info to this account');
     }
   }
 
@@ -347,7 +484,7 @@ function scanAdditionalFreeWebmailFlags_(emailData) {
       if (flaggedInToCc[addr]) return;
       const root = extractRootDomain_(extractDomainFromAddress_(addr));
       if (!root || !FREE_WEBMAIL_DOMAINS_[root]) return;
-      if (recipientNorm && normalizeEmailForCompare_(addr) === recipientNorm) return;
+      if (hasKnownUser && knownUserSet[normalizeEmailForCompare_(addr)]) return;
       extraWebmail.push(addr);
     });
     if (extraWebmail.length > 0) {
@@ -355,7 +492,14 @@ function scanAdditionalFreeWebmailFlags_(emailData) {
     }
   }
 
-  return flags;
+  return {
+    flags: flags,
+    thirdPartyToCcWebmail: toCcWebmail
+  };
+}
+
+function scanAdditionalFreeWebmailFlags_(emailData) {
+  return inspectAdditionalFreeWebmail_(emailData).flags;
 }
 
 function scanHardRedFlags_(text) {
@@ -525,7 +669,8 @@ function assessRecruiter_(emailData, opp) {
   const auth = parseAuthenticationResults_(data.authResultsHeader);
   const domainCheck = checkSenderAndCompanyDomain_(data, role);
   const rdap = lookupDomainAgeRdap_(domainCheck.effectiveDomain);
-  const hardRedFlags = scanHardRedFlags_(scanText).concat(scanAdditionalFreeWebmailFlags_(data));
+  const webmailInspection = inspectAdditionalFreeWebmail_(data);
+  const hardRedFlags = scanHardRedFlags_(scanText).concat(webmailInspection.flags);
   const vmsAdvisories = scanVmsAdvisories_(scanText);
   const web = verifyRecruiterWithLlm({
     companyName: role.recruitingCompanyName || '',
@@ -549,6 +694,7 @@ function assessRecruiter_(emailData, opp) {
     domainCheck: domainCheck,
     rdap: rdap,
     hardRedFlags: hardRedFlags,
+    thirdPartyToCcWebmail: webmailInspection.thirdPartyToCcWebmail,
     vmsAdvisories: vmsAdvisories,
     web: web,
     risk: risk
@@ -631,24 +777,32 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
   }
 
   // Technical checks section
-  card.addSection(
-    CardService.newCardSection()
-      .setHeader('Technical Checks')
-      .addWidget(CardService.newDecoratedText()
-        .setTopLabel('Email Auth (SPF / DKIM / DMARC)')
-        .setText(formatEmailAuthSummaryHtml_(assessment.auth))
-        .setWrapText(true))
-      .addWidget(CardService.newTextParagraph()
-        .setText(buildEmailAuthLegend_(assessment.auth)))
-      .addWidget(CardService.newDecoratedText()
-        .setTopLabel('Sender & Company Domain')
-        .setText(highlightFreeWebmailRed_((assessment.domainCheck && assessment.domainCheck.summary) || 'Unavailable'))
-        .setWrapText(true))
-      .addWidget(CardService.newDecoratedText()
-        .setTopLabel('Domain Age (RDAP)')
-        .setText(escapeHtml_((assessment.rdap && assessment.rdap.summary) || 'Unavailable'))
-        .setWrapText(true))
-  );
+  const techSection = CardService.newCardSection()
+    .setHeader('Technical Checks')
+    .addWidget(CardService.newDecoratedText()
+      .setTopLabel('Email Auth (SPF / DKIM / DMARC)')
+      .setText(formatEmailAuthSummaryHtml_(assessment.auth))
+      .setWrapText(true))
+    .addWidget(CardService.newTextParagraph()
+      .setText(buildEmailAuthLegend_(assessment.auth)))
+    .addWidget(CardService.newDecoratedText()
+      .setTopLabel('Sender & Company Domain')
+      .setText(highlightFreeWebmailRed_((assessment.domainCheck && assessment.domainCheck.summary) || 'Unavailable'))
+      .setWrapText(true));
+
+  if (assessment.thirdPartyToCcWebmail && assessment.thirdPartyToCcWebmail.length > 0) {
+    techSection.addWidget(CardService.newDecoratedText()
+      .setTopLabel('Third-Party Webmail Recipient')
+      .setText('<font color="#D93025"><b>' + escapeHtml_(assessment.thirdPartyToCcWebmail.join(', ')) + '</b></font> — forwarding/Reply-All could expose your personal info')
+      .setWrapText(true));
+  }
+
+  techSection.addWidget(CardService.newDecoratedText()
+    .setTopLabel('Domain Age (RDAP)')
+    .setText(escapeHtml_((assessment.rdap && assessment.rdap.summary) || 'Unavailable'))
+    .setWrapText(true));
+
+  card.addSection(techSection);
 
   // Live web verification section
   const webSection = CardService.newCardSection().setHeader('Live Web Verification');
@@ -754,25 +908,17 @@ function handleVerifyRecruiter(e) {
 
     if (!assessment) {
       const message = GmailApp.getMessageById(messageId);
-      let deliveredTo = message.getHeader('Delivered-To') || message.getHeader('X-Original-To') || '';
-      if (!deliveredTo) {
-        try {
-          deliveredTo = Session.getActiveUser().getEmail() || '';
-        } catch (userErr) {}
-      }
+      const headerSignals = extractMessageHeaderSignals_(message);
       const emailData = {
         messageId: messageId,
         from: message.getFrom(),
         replyTo: message.getReplyTo(),
         to: message.getTo() || '',
         cc: message.getCc() || '',
-        deliveredTo: deliveredTo,
+        knownUserEmails: headerSignals.knownUserEmails,
         subject: message.getSubject(),
         body: extractReadableBody_(message),
-        authResultsHeader: [
-          message.getHeader('Authentication-Results') || '',
-          message.getHeader('ARC-Authentication-Results') || ''
-        ].filter(Boolean).join('\n')
+        authResultsHeader: headerSignals.authResultsHeader
       };
       assessment = assessRecruiter_(emailData, opp);
       try {
