@@ -555,6 +555,8 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
         .setTopLabel('Email Auth (SPF / DKIM / DMARC)')
         .setText(escapeHtml_((assessment.auth && assessment.auth.summary) || 'Unavailable'))
         .setWrapText(true))
+      .addWidget(CardService.newTextParagraph()
+        .setText(buildEmailAuthLegend_(assessment.auth)))
       .addWidget(CardService.newDecoratedText()
         .setTopLabel('Sender & Company Domain')
         .setText(escapeHtml_((assessment.domainCheck && assessment.domainCheck.summary) || 'Unavailable'))
@@ -714,6 +716,22 @@ function handleBackToRole() {
   return CardService.newActionResponseBuilder()
     .setNavigation(CardService.newNavigation().popCard())
     .build();
+}
+
+function buildEmailAuthLegend_(auth) {
+  const lines = [
+    '<b>SPF</b>: Sender server is authorized by the domain.',
+    '<b>DKIM</b>: Cryptographic signature confirms email integrity.',
+    '<b>DMARC</b>: Domain policy confirming SPF or DKIM alignment.'
+  ];
+  const statuses = auth ? [auth.spf, auth.dkim, auth.dmarc] : [];
+  const hasDnsError = statuses.some(function (s) {
+    return /^(permerror|temperror)$/i.test(String(s || ''));
+  });
+  if (hasDnsError) {
+    lines.push('<i>Note: permerror/temperror usually indicates a sender DNS/IT misconfiguration, not confirmed spoofing.</i>');
+  }
+  return lines.join('<br>');
 }
 
 function escapeAttr_(str) {
