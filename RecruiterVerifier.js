@@ -278,6 +278,86 @@ function lookupDomainAgeRdap_(domain) {
   }
 }
 
+function extractAllEmailAddresses_(raw) {
+  const matches = String(raw || '').match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [];
+  const seen = {};
+  const result = [];
+  matches.forEach(function (addr) {
+    const clean = addr.toLowerCase().trim();
+    if (!seen[clean]) {
+      seen[clean] = true;
+      result.push(clean);
+    }
+  });
+  return result;
+}
+
+function normalizeEmailForCompare_(addr) {
+  const list = extractAllEmailAddresses_(addr);
+  if (!list.length) return '';
+  const email = list[0];
+  const parts = email.split('@');
+  if (parts.length !== 2) return email;
+  let local = parts[0];
+  const domain = parts[1];
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    local = local.split('+')[0].replace(/\./g, '');
+    return local + '@gmail.com';
+  }
+  return local + '@' + domain;
+}
+
+function scanAdditionalFreeWebmailFlags_(emailData) {
+  const data = emailData || {};
+  const flags = [];
+  const recipientNorm = normalizeEmailForCompare_(data.deliveredTo || data.recipientEmail || '');
+  const toCcEmails = extractAllEmailAddresses_((data.to || '') + ' ' + (data.cc || ''));
+  const recipientInToCc = Boolean(recipientNorm) && toCcEmails.some(function (addr) {
+    return normalizeEmailForCompare_(addr) === recipientNorm;
+  });
+
+  const flaggedInToCc = {};
+  const toCcWebmail = [];
+  toCcEmails.forEach(function (addr) {
+    const root = extractRootDomain_(extractDomainFromAddress_(addr));
+    if (!root || !FREE_WEBMAIL_DOMAINS_[root]) return;
+    if (recipientNorm) {
+      if (normalizeEmailForCompare_(addr) === recipientNorm) return;
+    } else if (toCcEmails.length <= 1) {
+      return;
+    }
+    flaggedInToCc[addr] = true;
+    toCcWebmail.push(addr);
+  });
+
+  if (toCcWebmail.length > 0) {
+    const list = toCcWebmail.slice(0, 3).join(', ');
+    if (recipientNorm && !recipientInToCc) {
+      flags.push('Additional free webmail address in To/Cc (' + list + ') — BCC\'d via third-party webmail');
+    } else {
+      flags.push('Additional free webmail address in To/Cc (' + list + ')');
+    }
+  }
+
+  const fromRoot = extractRootDomain_(extractDomainFromAddress_(data.from));
+  if (fromRoot && !FREE_WEBMAIL_DOMAINS_[fromRoot]) {
+    const extraEmails = extractAllEmailAddresses_((data.replyTo || '') + ' ' + (data.body || ''));
+    const extraWebmail = [];
+    extraEmails.forEach(function (addr) {
+      if (flaggedInToCc[addr]) return;
+      const root = extractRootDomain_(extractDomainFromAddress_(addr));
+      if (!root || !FREE_WEBMAIL_DOMAINS_[root]) return;
+      if (recipientNorm && normalizeEmailForCompare_(addr) === recipientNorm) return;
+      extraWebmail.push(addr);
+    });
+    if (extraWebmail.length > 0) {
+      flags.push('Additional free webmail address in email (' + extraWebmail.slice(0, 3).join(', ') + ')');
+    }
+  }
+
+  return flags;
+}
+
 function scanHardRedFlags_(text) {
   const input = String(text || '');
   const flags = [];
@@ -445,7 +525,7 @@ function assessRecruiter_(emailData, opp) {
   const auth = parseAuthenticationResults_(data.authResultsHeader);
   const domainCheck = checkSenderAndCompanyDomain_(data, role);
   const rdap = lookupDomainAgeRdap_(domainCheck.effectiveDomain);
-  const hardRedFlags = scanHardRedFlags_(scanText);
+  const hardRedFlags = scanHardRedFlags_(scanText).concat(scanAdditionalFreeWebmailFlags_(data));
   const vmsAdvisories = scanVmsAdvisories_(scanText);
   const web = verifyRecruiterWithLlm({
     companyName: role.recruitingCompanyName || '',
@@ -674,10 +754,19 @@ function handleVerifyRecruiter(e) {
 
     if (!assessment) {
       const message = GmailApp.getMessageById(messageId);
+      let deliveredTo = message.getHeader('Delivered-To') || message.getHeader('X-Original-To') || '';
+      if (!deliveredTo) {
+        try {
+          deliveredTo = Session.getActiveUser().getEmail() || '';
+        } catch (userErr) {}
+      }
       const emailData = {
         messageId: messageId,
         from: message.getFrom(),
         replyTo: message.getReplyTo(),
+        to: message.getTo() || '',
+        cc: message.getCc() || '',
+        deliveredTo: deliveredTo,
         subject: message.getSubject(),
         body: extractReadableBody_(message),
         authResultsHeader: [

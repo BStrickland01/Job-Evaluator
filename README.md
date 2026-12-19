@@ -63,6 +63,7 @@ Recruiter Verification is strictly **on-demand**—it never runs automatically w
      - Mentions of **cryptocurrency**, gift cards, or upfront training/background-check/registration fees.
      - **Check-cashing** or **"equipment check" / home-office check** deposit scams (including Zelle/Venmo/Cash App reimbursement).
      - **Off-platform-only messaging** requests (Telegram or WhatsApp links, handles, or instructions).
+     - **Additional third-party free webmail addresses** in `To:`/`Cc:` (e.g., BCC'd mass-blasts using someone else's `@gmail.com` address) or extra free webmail addresses embedded inside a corporate recruiter's email/reply-to (automatically excluding your own Gmail address and dot/`+tag` aliases).
      - **Unrealistic pay**, guaranteed/instant hire, or **no-interview-required** offers.
 
 5. **Context-Dependent Staffing / `VMS` Advisory (Avoiding False Positives)**
