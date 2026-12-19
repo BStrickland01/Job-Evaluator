@@ -12,13 +12,13 @@ Strictly Consulting LLC does not operate any backend server—your emails, resum
 - **Minimal, CASA-Free Permissions (4 Scopes Only):** Read-only access to the single open Gmail message, optional current-document resume binding in Google Docs (`documents.currentonly`), and outbound requests strictly to your configured LLM API and `rdap.org`. No broad Google Drive access and no email-sending permissions.
 - **Light & Dark Mode Ready:** Uses native Google Workspace `CardService` components with color-coded authentication statuses, bold red free-webmail warnings, and a light-blue **"Powered by: Strictly Consulting LLC"** footer banner across every card.
 
-![Job Opportunity Triage in Gmail](assets/screenshot-triage.jpg)
+![Job Opportunity Triage in Gmail](assets/triage-overview.jpg)
 
 ### Detailed Evaluation Example
 
 When an email includes full requirements, clearance notes, or hybrid/location contingencies, the add-on flags missing skills with clickable **YouTube** tutorial links, calculates the match percentage, and offers an on-demand **Verify Recruiter** check:
 
-![Detailed Job Description and Evaluation](assets/screenshot-detailed-triage.jpg)
+![Detailed Job Description and Evaluation](assets/triage-detailed.jpg)
 
 ---
 
@@ -26,7 +26,13 @@ When an email includes full requirements, clearance notes, or hybrid/location co
 
 Recruiter Verification is strictly **on-demand**—it never runs automatically when you open an email. Clicking **Verify Recruiter** on any role card opens a dedicated **Recruiter Risk Assessment** card and runs six checks. Results are cached per message in your private `CacheService.getUserCache()` for **6 hours** (`VERIFY_<messageId>`), with **Re-check** and **Back to Role** buttons at the bottom.
 
-![Recruiter Risk Assessment in Gmail](assets/screenshot-recruiter-verify.jpg)
+### Example: Passing Verification (LOW RISK + Staffing/VMS Advisory)
+
+![Recruiter Verification Passing Example](assets/verify-recruiter-pass.jpg)
+
+### Example: Failing Verification (HIGH RISK — Scam / Unverified Sender)
+
+![Recruiter Verification Failing Example](assets/verify-recruiter-fail.jpg)
 
 ### Tests Performed
 
@@ -126,13 +132,19 @@ Every assessment card concludes with a permanent safety reminder:
    - Click **Deploy → Test deployments**.
    - Select **Gmail / Workspace Add-on** and click **Install**.
 
-2. **Configure your settings in Gmail:**
-   - Open Gmail and click the **Job Opportunity Triage** (`JOB`) icon in the right-hand add-on sidebar.
-   - Enter your **LLM Provider**, **Model Name** (defaults to `gemini-3.5-flash-lite`), **API Key**, **Active Resume** text, and **Candidate Profile**.
-   - *(Optional)* To bind a resume from Google Docs instead of pasting text, open a **native Google Doc** (not an uploaded `.docx` file — convert via **File → Save as Google Docs**), open the **JOB** add-on sidebar in Docs, and click **Bind Current Doc as Active Resume**.
-   - Click **Save Settings**, then click **Test LLM** to verify your connection.
+![Installing via Apps Script Test Deployments](assets/setup-install.jpg)
 
-![Installation and Add-on Settings](assets/screenshot-settings.jpg)
+### Configure Settings & Update Your Candidate Profile
+
+You can update your LLM settings, **Active Resume**, or **Candidate Profile** (base location, compensation floor, work arrangement, and core stack) at any time right inside Gmail:
+
+1. Open Gmail and click the **Job Opportunity Triage** (`JOB`) icon in the right-hand add-on sidebar.
+2. Enter your **LLM Provider**, **Model Name** (defaults to `gemini-3.5-flash-lite`), and **API Key**.
+3. Paste your resume text directly into **Active Resume**, or bind a native Google Doc from Google Docs (**File → Save as Google Docs**, open the **JOB** add-on sidebar in Docs, and click **Bind Current Doc as Active Resume**).
+4. Edit your **Candidate Profile** with your base location, compensation floor, work arrangement, and core skills.
+5. Click **Save Settings**, then click **Test LLM** to verify your connection.
+
+![Configuring Settings and Updating Candidate Profile in Gmail](assets/setup-settings-profile.jpg)
 
 ---
 
