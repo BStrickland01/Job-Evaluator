@@ -148,9 +148,18 @@ function extractMessageHeaderSignals_(message) {
     });
   }
 
+  let rawTo = '';
+  let rawCc = '';
   if (rawBlock) {
-    getAllHeadersFromBlock_(rawBlock, 'Delivered-To').forEach(addUserEmail_);
-    getAllHeadersFromBlock_(rawBlock, 'X-Original-To').forEach(addUserEmail_);
+    const deliveredList = getAllHeadersFromBlock_(rawBlock, 'Delivered-To');
+    if (deliveredList.length > 0) {
+      addUserEmail_(deliveredList[0]);
+    } else {
+      const origToList = getAllHeadersFromBlock_(rawBlock, 'X-Original-To');
+      if (origToList.length > 0) addUserEmail_(origToList[0]);
+    }
+    rawTo = getAllHeadersFromBlock_(rawBlock, 'To').join(', ');
+    rawCc = getAllHeadersFromBlock_(rawBlock, 'Cc').join(', ');
     const receivedLines = getAllHeadersFromBlock_(rawBlock, 'Received');
     if (receivedLines.length > 0) {
       const forMatch = receivedLines[0].match(/\bfor\s+<?([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})>?/i);
@@ -158,9 +167,13 @@ function extractMessageHeaderSignals_(message) {
     }
   }
 
-  if (message && typeof message.getHeader === 'function') {
-    addUserEmail_(message.getHeader('Delivered-To') || '');
-    addUserEmail_(message.getHeader('X-Original-To') || '');
+  if (knownUserEmails.length === 0 && message && typeof message.getHeader === 'function') {
+    const dt = message.getHeader('Delivered-To') || '';
+    if (dt) {
+      addUserEmail_(dt);
+    } else {
+      addUserEmail_(message.getHeader('X-Original-To') || '');
+    }
   }
 
   try {
@@ -180,7 +193,9 @@ function extractMessageHeaderSignals_(message) {
 
   return {
     authResultsHeader: authResultsHeader,
-    knownUserEmails: knownUserEmails
+    knownUserEmails: knownUserEmails,
+    rawTo: rawTo,
+    rawCc: rawCc
   };
 }
 
@@ -894,7 +909,7 @@ function handleVerifyRecruiter(e) {
     const isRecheck = params.isRecheck === 'true';
 
     const cache = CacheService.getUserCache();
-    const cacheKey = 'VERIFY_' + messageId;
+    const cacheKey = 'VERIFY_V2_' + messageId;
     let assessment = null;
 
     if (!forceRefresh) {
@@ -913,8 +928,8 @@ function handleVerifyRecruiter(e) {
         messageId: messageId,
         from: message.getFrom(),
         replyTo: message.getReplyTo(),
-        to: message.getTo() || '',
-        cc: message.getCc() || '',
+        to: [message.getTo() || '', headerSignals.rawTo || ''].filter(Boolean).join(', '),
+        cc: [message.getCc() || '', headerSignals.rawCc || ''].filter(Boolean).join(', '),
         knownUserEmails: headerSignals.knownUserEmails,
         subject: message.getSubject(),
         body: extractReadableBody_(message),
