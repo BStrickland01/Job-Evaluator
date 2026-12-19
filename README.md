@@ -9,7 +9,7 @@ Strictly Consulting LLC does not operate any backend server—your emails, resum
 - **BYO-LLM Routing:** Supports Google Gemini (defaults to `gemini-3.5-flash-lite`), OpenAI, Anthropic Claude, and OpenRouter / custom OpenAI-compatible endpoints.
 - **Honest Role Auditing:** Splits multi-role recruiter digests into individual roles, calculates a match percentage, flags pay/location mismatches, and lists missing skills with clickable **YouTube** tutorial search links next to each item.
 - **On-Demand Recruiter Verification:** Click **Verify Recruiter** on any evaluated role card to open a dedicated **Recruiter Risk Assessment** card checking email authentication, domain alignment, domain age, scam indicators, staffing/VMS advisories, and optional live web reputation.
-- **Minimal, CASA-Free Permissions (4 Scopes Only):** No broad Google Drive access (`drive.readonly` removed), no email-sending or composing access (`gmail.addons.current.action.compose` removed), and no broad Google Docs access. Paste your resume text directly in Gmail Settings, or open a native Google Doc resume and click **Bind Current Doc as Active Resume** (`documents.currentonly`).
+- **Minimal, CASA-Free Permissions (4 Scopes Only):** Read-only access to the single open Gmail message, optional current-document resume binding in Google Docs (`documents.currentonly`), and outbound requests strictly to your configured LLM API and `rdap.org`. No broad Google Drive access and no email-sending permissions.
 - **Light & Dark Mode Ready:** Uses native Google Workspace `CardService` components with color-coded authentication statuses, bold red free-webmail warnings, and a light-blue **"Powered by: Strictly Consulting LLC"** footer banner across every card.
 
 ![Job Opportunity Triage in Gmail](assets/screenshot-triage.jpg)
@@ -20,13 +20,13 @@ When an email includes full requirements, clearance notes, or hybrid/location co
 
 ![Detailed Job Description and Evaluation](assets/screenshot-detailed-triage.jpg)
 
-> *Note: The example screenshots above may reflect an earlier UI layout; the current version replaces the old Reply Draft buttons with the **Verify Recruiter** button and displays the light-blue **Powered by: Strictly Consulting LLC** footer on every page.*
-
 ---
 
 ## Recruiter Verification (Recruiter Risk Assessment)
 
 Recruiter Verification is strictly **on-demand**—it never runs automatically when you open an email. Clicking **Verify Recruiter** on any role card opens a dedicated **Recruiter Risk Assessment** card and runs six checks. Results are cached per message in your private `CacheService.getUserCache()` for **6 hours** (`VERIFY_<messageId>`), with **Re-check** and **Back to Role** buttons at the bottom.
+
+![Recruiter Risk Assessment in Gmail](assets/screenshot-recruiter-verify.jpg)
 
 ### Tests Performed
 
