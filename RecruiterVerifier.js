@@ -459,31 +459,51 @@ function inspectAdditionalFreeWebmail_(emailData) {
     });
   });
 
+  const fromEmails = extractAllEmailAddresses_(data.from || '');
+  const fromEmail = fromEmails[0] || '';
+  const fromNorm = normalizeEmailForCompare_(fromEmail);
+  const fromRoot = extractRootDomain_(extractDomainFromAddress_(fromEmail));
+  const fromIsCorporate = Boolean(fromRoot && !FREE_WEBMAIL_DOMAINS_[fromRoot]);
+
+  function isSameCorporateDomain_(addr) {
+    if (!fromIsCorporate) return false;
+    return extractRootDomain_(extractDomainFromAddress_(addr)) === fromRoot;
+  }
+
+  function isUserOrPrimarySender_(addr) {
+    const norm = normalizeEmailForCompare_(addr);
+    if (!norm) return true;
+    if (hasKnownUser && knownUserSet[norm]) return true;
+    if (fromNorm && norm === fromNorm) return true;
+    if (isSameCorporateDomain_(addr)) return true;
+    return false;
+  }
+
   const toHeader = String(data.to || '');
   const ccHeader = String(data.cc || '');
-  const toCcRaw = toHeader + ' ' + ccHeader;
-  const toCcEmails = extractAllEmailAddresses_(toCcRaw);
+  const toCcEmails = extractAllEmailAddresses_(toHeader + ' ' + ccHeader);
   const recipientInToCc = hasKnownUser && toCcEmails.some(function (addr) {
     return Boolean(knownUserSet[normalizeEmailForCompare_(addr)]);
   });
   const hasQuotedSelfEmailDisplay = /["'][^"']*@[a-z0-9.-]+\.[a-z]{2,}["']\s*<[^>]+>/i.test(toHeader);
 
-  const flaggedInToCc = {};
-  const toCcWebmail = [];
+  const toCcFreeWebmail = [];
+  const toCcExternalCorporate = [];
   toCcEmails.forEach(function (addr) {
+    if (isUserOrPrimarySender_(addr)) return;
     const root = extractRootDomain_(extractDomainFromAddress_(addr));
-    if (!root || !FREE_WEBMAIL_DOMAINS_[root]) return;
-    if (hasKnownUser) {
-      if (knownUserSet[normalizeEmailForCompare_(addr)]) return;
-    } else if (toCcEmails.length <= 1 && !hasQuotedSelfEmailDisplay) {
-      return;
+    const isWebmail = Boolean(root && FREE_WEBMAIL_DOMAINS_[root]);
+    if (isWebmail) {
+      if (hasKnownUser || toCcEmails.length > 1 || hasQuotedSelfEmailDisplay) {
+        toCcFreeWebmail.push(addr);
+      }
+    } else if (hasKnownUser || toCcEmails.length > 1) {
+      toCcExternalCorporate.push(addr);
     }
-    flaggedInToCc[addr] = true;
-    toCcWebmail.push(addr);
   });
 
-  if (toCcWebmail.length > 0) {
-    const list = toCcWebmail.slice(0, 3).join(', ');
+  if (toCcFreeWebmail.length > 0) {
+    const list = toCcFreeWebmail.slice(0, 3).join(', ');
     if (hasKnownUser && !recipientInToCc) {
       flags.push('Third-party free webmail address in To/Cc (' + list + ') — you were BCC\'d; replies or forwarding could expose your personal info to this account');
     } else {
@@ -491,25 +511,42 @@ function inspectAdditionalFreeWebmail_(emailData) {
     }
   }
 
-  const fromRoot = extractRootDomain_(extractDomainFromAddress_(data.from));
-  if (fromRoot && !FREE_WEBMAIL_DOMAINS_[fromRoot]) {
-    const extraEmails = extractAllEmailAddresses_((data.replyTo || '') + ' ' + (data.body || ''));
-    const extraWebmail = [];
-    extraEmails.forEach(function (addr) {
-      if (flaggedInToCc[addr]) return;
-      const root = extractRootDomain_(extractDomainFromAddress_(addr));
-      if (!root || !FREE_WEBMAIL_DOMAINS_[root]) return;
-      if (hasKnownUser && knownUserSet[normalizeEmailForCompare_(addr)]) return;
-      extraWebmail.push(addr);
-    });
-    if (extraWebmail.length > 0) {
-      flags.push('Additional free webmail address in email (' + extraWebmail.slice(0, 3).join(', ') + ')');
+  if (toCcExternalCorporate.length > 0) {
+    const list = toCcExternalCorporate.slice(0, 3).join(', ');
+    if (hasKnownUser && !recipientInToCc) {
+      flags.push('Secondary external address in To/Cc (' + list + ') — does not match your email or the sender\'s domain; you were BCC\'d and replies or forwarding could expose your personal info');
+    } else {
+      flags.push('Secondary external address in To/Cc (' + list + ') — does not match your email or the sender\'s domain; Reply-All or forwarding could expose your personal info');
     }
+  }
+
+  // Check secondary From & Reply-To headers only (never scan email body)
+  const secondarySenderCandidates = fromEmails.slice(1).concat(extractAllEmailAddresses_(data.replyTo || ''));
+  const seenSecondary = {};
+  const replyFreeWebmail = [];
+  const replyExternalCorporate = [];
+  secondarySenderCandidates.forEach(function (addr) {
+    if (seenSecondary[addr] || isUserOrPrimarySender_(addr)) return;
+    seenSecondary[addr] = true;
+    const root = extractRootDomain_(extractDomainFromAddress_(addr));
+    if (root && FREE_WEBMAIL_DOMAINS_[root]) {
+      replyFreeWebmail.push(addr);
+    } else {
+      replyExternalCorporate.push(addr);
+    }
+  });
+
+  if (replyFreeWebmail.length > 0) {
+    flags.push('Reply-To/From includes a free webmail address (' + replyFreeWebmail.slice(0, 3).join(', ') + ') different from the primary sender — replies could route your personal info to an unverified webmail account');
+  }
+  if (replyExternalCorporate.length > 0) {
+    flags.push('Secondary external address in From/Reply-To (' + replyExternalCorporate.slice(0, 3).join(', ') + ') differs from the primary sender domain (' + (fromRoot || 'unknown') + ') — replies may route to a different organization');
   }
 
   return {
     flags: flags,
-    thirdPartyToCcWebmail: toCcWebmail
+    thirdPartyHeaderAddresses: toCcFreeWebmail.concat(toCcExternalCorporate, replyFreeWebmail, replyExternalCorporate),
+    thirdPartyToCcWebmail: toCcFreeWebmail
   };
 }
 
@@ -625,7 +662,11 @@ function computeRecruiterRisk_(signals) {
   }
   if (vmsEscalated) {
     riskLevel = 'HIGH';
-    reasons.push('Sensitive PII/ID request from an unverified sender');
+    reasons.push(
+      isSenderUnverified
+        ? 'Sensitive PII/ID request from an unverified sender'
+        : 'Sensitive PII/ID request paired with hard red flag(s)'
+    );
   }
   if (web.verdict === 'high_risk') {
     riskLevel = 'HIGH';
@@ -709,6 +750,7 @@ function assessRecruiter_(emailData, opp) {
     domainCheck: domainCheck,
     rdap: rdap,
     hardRedFlags: hardRedFlags,
+    thirdPartyHeaderAddresses: webmailInspection.thirdPartyHeaderAddresses,
     thirdPartyToCcWebmail: webmailInspection.thirdPartyToCcWebmail,
     vmsAdvisories: vmsAdvisories,
     web: web,
@@ -805,10 +847,13 @@ function buildRecruiterRiskCard_(assessment, messageId, opp) {
       .setText(highlightFreeWebmailRed_((assessment.domainCheck && assessment.domainCheck.summary) || 'Unavailable'))
       .setWrapText(true));
 
-  if (assessment.thirdPartyToCcWebmail && assessment.thirdPartyToCcWebmail.length > 0) {
+  const thirdPartyAddrs = (assessment.thirdPartyHeaderAddresses && assessment.thirdPartyHeaderAddresses.length > 0)
+    ? assessment.thirdPartyHeaderAddresses
+    : (assessment.thirdPartyToCcWebmail || []);
+  if (thirdPartyAddrs.length > 0) {
     techSection.addWidget(CardService.newDecoratedText()
-      .setTopLabel('Third-Party Webmail Recipient')
-      .setText('<font color="#D93025"><b>' + escapeHtml_(assessment.thirdPartyToCcWebmail.join(', ')) + '</b></font> — forwarding/Reply-All could expose your personal info')
+      .setTopLabel('Third-Party / Secondary Header Address')
+      .setText('<font color="#D93025"><b>' + escapeHtml_(thirdPartyAddrs.join(', ')) + '</b></font> — forwarding/Reply-All could expose your personal info')
       .setWrapText(true));
   }
 
@@ -909,7 +954,7 @@ function handleVerifyRecruiter(e) {
     const isRecheck = params.isRecheck === 'true';
 
     const cache = CacheService.getUserCache();
-    const cacheKey = 'VERIFY_V2_' + messageId;
+    const cacheKey = 'VERIFY_V3_' + messageId;
     let assessment = null;
 
     if (!forceRefresh) {
