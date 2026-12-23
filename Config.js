@@ -7,7 +7,8 @@ const DEFAULT_CANDIDATE_PROFILE = [
 
 const RESUME_CHUNK_SIZE_ = 2500;
 const RESUME_MAX_CHARS_ = 8000;
-const BRANDING_FOOTER_IMAGE_URL_ = 'https://raw.githubusercontent.com/BStrickland01/Job-Evaluator/main/assets/footer-banner.png';
+const BRANDING_FOOTER_IMAGE_URL_ = 'https://raw.githubusercontent.com/BStrickland01/Job-Evaluator/main/assets/footer-banner.png?v=2';
+const BRANDING_FOOTER_LINK_URL_ = 'https://strictlyconsulting.net';
 
 function addBrandingFooter_(card) {
   card.addSection(
@@ -16,6 +17,11 @@ function addBrandingFooter_(card) {
         CardService.newImage()
           .setImageUrl(BRANDING_FOOTER_IMAGE_URL_)
           .setAltText('Powered by: Strictly Consulting LLC')
+          .setOpenLink(
+            CardService.newOpenLink()
+              .setUrl(BRANDING_FOOTER_LINK_URL_)
+              .setOpenAs(CardService.OpenAs.FULL_SIZE)
+          )
       )
   );
   return card;
